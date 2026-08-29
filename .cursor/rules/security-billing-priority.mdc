@@ -1,0 +1,27 @@
+---
+description: Security and billing — close unused cloud services; remind user of connected paid/API resources
+alwaysApply: true
+---
+
+# Security & Billing Priority (BriefingRoom)
+
+The user's top priority is **preventing security exposure and unexpected billing**.
+
+## Always do
+- Prefer **optional / gated** integrations; never force auth or API calls that spend money unless the user opts in.
+- Keep secrets in `.env.local` only; never commit API keys; scrub keys from `.env.example` and chat logs.
+- Before enabling a new cloud/API service, warn about **quota, public access, and cost**.
+- When a feature is demo/mock-only or unused, **proactively remind** the user to disable, pause, or revoke the linked service.
+
+## Connected services inventory (update when changing)
+Remind the user to close or revoke anything they are not actively using:
+
+- **Anthropic Claude API** — `ANTHROPIC_API_KEY` in `.env.local` (usage-based billing)
+- **Firebase** — project `briefing-room-13070` (Auth/Firestore if enabled; free tier limits / future billing)
+- **Supabase** — project `login-page` (`peblucoulatpsrybuxze`) for optional Auth (login/signup/account/delete RPC) and **watchlist sync** (`watchlist_items` table)
+- **Other class experiments** — anything else attached during AI coursework
+
+## Reminder phrasing
+When ending work that touched cloud config, or when unused integrations remain: tell the user which services are still linked and ask whether to **disable / pause / delete / rotate keys**.
+
+Note: Account deletion uses DB RPC `delete_own_account` on the Supabase project — if Auth is unused, pause/delete that project too.

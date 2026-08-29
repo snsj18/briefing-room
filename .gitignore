@@ -19,14 +19,51 @@
 # misc
 .DS_Store
 *.pem
+*.key
+*.p12
+*.pfx
 
 # debug
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
 
-# local env files
-.env*.local
+# ---------------------------------------------------------------------------
+# Secrets & environment (never commit real keys / tokens)
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+
+# Server-only / provider secrets (if added later)
+.env.production
+.env.development
+.env.test
+
+# Firebase / Google service account (private keys — not Web SDK config)
+*-firebase-adminsdk-*.json
+firebase-adminsdk*.json
+serviceAccountKey.json
+firebase-service-account.json
+google-services.json
+GoogleService-Info.plist
+
+# Supabase local CLI (linked project credentials)
+.supabase/
+supabase/.temp/
+
+# Netlify local link & env cache
+.netlify/
+
+# Generic credential dumps
+credentials.json
+secrets.json
+.secrets/
+*.credentials.json
+
+# MCP / local tool auth (may contain tokens)
+.mcp.json
 
 # vercel
 .vercel
