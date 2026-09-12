@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Newspaper, Sparkles, Zap } from "lucide-react";
 import AuthRequiredModal from "@/components/auth/AuthRequiredModal";
-import { useAuthUser } from "@/hooks/useAuthUser";
+import { useAccess } from "@/hooks/useAccess";
 import { formatNewsForAnalysis } from "@/lib/market/formatNewsForAnalysis";
 import { resolveMarketSymbol } from "@/lib/market/symbols";
 import type { AnalysisType } from "@/types/analysis";
@@ -25,7 +25,7 @@ export default function AnalysisForm({
   onAnalyze,
   autoFocus = false,
 }: AnalysisFormProps) {
-  const { isLoggedIn, authReady } = useAuthUser();
+  const { isLoggedIn, authReady, approved, pending } = useAccess();
   const [targetName, setTargetName] = useState("");
   const [type, setType] = useState<AnalysisType>("STOCK");
   const [newsText, setNewsText] = useState("");
@@ -181,6 +181,18 @@ export default function AnalysisForm({
                 >
                   로그인
                 </Link>
+              </p>
+            ) : pending ? (
+              <p className="min-h-[16px] text-[11px] text-amber-400/90">
+                로그인됨 · Claude는{" "}
+                <Link href="/pending" className="font-medium underline">
+                  관리자 승인
+                </Link>{" "}
+                후 사용
+              </p>
+            ) : approved ? (
+              <p className="min-h-[16px] text-[11px] text-zinc-600">
+                로그인됨 · Claude 분석 사용 가능
               </p>
             ) : (
               <p className="min-h-[16px] text-[11px] text-zinc-600">

@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import AuthRequiredModal from "@/components/auth/AuthRequiredModal";
+import ApprovalRequiredModal from "@/components/auth/ApprovalRequiredModal";
 import HistorySidebar from "@/components/sidebar/HistorySidebar";
+import ClientSidebarFrame from "@/components/sidebar/ClientSidebarFrame";
 import AnalysisForm from "@/components/analysis/AnalysisForm";
 import Dashboard from "@/components/dashboard/Dashboard";
 import MarketOverviewStrip from "@/components/dashboard/MarketOverviewStrip";
@@ -29,6 +32,8 @@ import {
   loadLastViewedReportId,
   saveLastViewedReportId,
 } from "@/lib/lastViewedStore";
+import { loadLiveReports, saveLiveReport } from "@/lib/liveReportStore";
+import { useAccess } from "@/hooks/useAccess";
 import type { AnalysisReport, AnalysisType, HistoryItem } from "@/types/analysis";
 import type { WatchlistItem, WatchlistSyncStatus } from "@/types/watchlist";
 import { parseTickerFromName } from "@/types/watchlist";
@@ -224,6 +229,7 @@ function resolveReportIdForTicker(
 }
 
 export default function HomePage() {
+  const { approved, pending, authReady: accessReady } = useAccess();
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [reports, setReports] = useState<Record<string, AnalysisReport>>({});
   const [demoReady, setDemoReady] = useState(false);
@@ -241,6 +247,7 @@ export default function HomePage() {
   const [refreshBusy, setRefreshBusy] = useState(false);
   const [refreshHint, setRefreshHint] = useState<string | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showApprovalModal, setShowApprovalModal] = useState(false);
 
   const refreshWatchlist = useCallback(async (user: User | null) => {
     setWatchlistSyncStatus("loading");
@@ -417,6 +424,21 @@ export default function HomePage() {
     };
   }, [demoReady]);
 
+  useEffect(() => {
+    if (!demoReady) return;
+    let cancelled = false;
+
+    loadLiveReports().then((live) => {
+      if (cancelled || !live) return;
+      setReports((prev) => mergeReports(live.reports, prev));
+      setHistory((prev) => mergeHistory(live.history, prev));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [demoReady]);
+
   const activeReport = useMemo(() => {
     if (!activeId) return null;
     return reports[activeId] ?? demoReportsById[activeId] ?? null;
@@ -445,6 +467,7 @@ export default function HomePage() {
     setActiveId(report.id);
     setHomePickLabel("최근 분석");
     setComposingNew(false);
+    void saveLiveReport(report);
 
     setSyncStatus("syncing");
     const ok = await saveAnalysisReport(report);
@@ -504,8 +527,13 @@ export default function HomePage() {
 
   const handleRefreshAnalysis = async () => {
     if (!activeReport || refreshBusy) return;
+    if (!accessReady) return;
     if (!authUser) {
       setShowAuthModal(true);
+      return;
+    }
+    if (!approved) {
+      setShowApprovalModal(true);
       return;
     }
 
@@ -544,6 +572,10 @@ export default function HomePage() {
         setShowAuthModal(true);
         return;
       }
+      if (res.status === 403) {
+        setShowApprovalModal(true);
+        return;
+      }
       if (!res.ok) {
         const err = (await res.json().catch(() => null)) as {
           error?: string;
@@ -553,7 +585,11 @@ export default function HomePage() {
 
       const payload = (await res.json()) as {
         report: AnalysisReport;
-        meta: { usedClaude: boolean; marketSource: string };
+        meta: {
+          usedClaude: boolean;
+          claudeError?: string | null;
+          marketSource: string;
+        };
       };
       const report = payload.report;
 
@@ -578,8 +614,9 @@ export default function HomePage() {
       setRefreshHint(
         payload.meta.usedClaude
           ? `갱신됨 · 시장=${payload.meta.marketSource} · Claude 문장 사용 (종량제 1회)`
-          : `갱신됨 · 시장=${payload.meta.marketSource} · Claude 키 없음 → 템플릿 문장`
+          : `갱신됨 · 시장=${payload.meta.marketSource} · ${payload.meta.claudeError ?? "Claude 없이 템플릿 문장"}`
       );
+      void saveLiveReport(report);
 
       setSyncStatus("syncing");
       const ok = await saveAnalysisReport(report);
@@ -599,7 +636,7 @@ export default function HomePage() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-zinc-950 text-zinc-100">
-      <div className="hidden h-full min-h-0 w-[20%] min-w-[220px] max-w-[280px] shrink-0 lg:block">
+      <ClientSidebarFrame>
         <HistorySidebar
           history={history}
           activeId={activeId ?? ""}
@@ -612,7 +649,7 @@ export default function HomePage() {
           onWatchlistSelect={handleWatchlistSelect}
           onWatchlistRemove={handleWatchlistRemove}
         />
-      </div>
+      </ClientSidebarFrame>
 
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="border-b border-zinc-800/80 px-4 py-3 lg:px-5">
@@ -627,6 +664,15 @@ export default function HomePage() {
             onSelectSymbol={handleMarketSymbolSelect}
             activeSymbol={activeTicker}
           />
+          {pending && (
+            <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+              이 계정은 아직 관리자 승인을 받지 않았습니다. Claude 호출(「새로
+              분석하기」)은 차단됩니다.{" "}
+              <Link href="/pending" className="font-medium underline">
+                승인 상태 보기
+              </Link>
+            </div>
+          )}
           {!homeReady ? (
             <div className="space-y-4">
               <div className="h-8 w-48 animate-pulse rounded-lg bg-zinc-900" />
@@ -662,29 +708,26 @@ export default function HomePage() {
         </div>
       </main>
 
-      <div className="hidden h-full min-h-0 w-[30%] min-w-[300px] max-w-[420px] shrink-0 xl:block">
-        {activeReport && !composingNew ? (
-          <FactBot
-            key={`${activeReport.id}-${activeReport.createdAt}`}
-            initialHistory={activeReport.chatHistory}
-            targetName={activeReport.targetName}
-          />
-        ) : (
-          <aside
-            className="flex h-full min-h-0 flex-col border-l border-zinc-800/80 bg-zinc-950"
-            aria-hidden={!activeReport}
-          >
-            <div className="border-b border-zinc-800/80 px-4 py-4">
-              <p className="text-sm font-semibold text-zinc-100">T-Bot</p>
-              <p className="text-[11px] text-zinc-500">
-                분석을 열면 팩트체크 챗이 여기에 표시됩니다
-              </p>
-            </div>
-            <div className="flex flex-1 items-center justify-center px-4 text-center text-xs text-zinc-600">
-              사이드바에서 종목을 선택하거나 새 분석을 시작하세요
-            </div>
-          </aside>
-        )}
+      <div className="hidden h-full min-h-0 w-[30%] min-w-[300px] max-w-[420px] shrink-0 flex-col border-l border-zinc-800/80 bg-zinc-950 xl:flex">
+          {activeReport && !composingNew ? (
+            <FactBot
+              key={`${activeReport.id}-${activeReport.createdAt}`}
+              initialHistory={activeReport.chatHistory}
+              targetName={activeReport.targetName}
+            />
+          ) : (
+            <>
+              <div className="border-b border-zinc-800/80 px-4 py-4">
+                <p className="text-sm font-semibold text-zinc-100">T-Bot</p>
+                <p className="text-[11px] text-zinc-500">
+                  분석을 열면 팩트체크 챗이 여기에 표시됩니다
+                </p>
+              </div>
+              <div className="flex flex-1 items-center justify-center px-4 text-center text-xs text-zinc-600">
+                사이드바에서 종목을 선택하거나 새 분석을 시작하세요
+              </div>
+            </>
+          )}
       </div>
 
       <AuthRequiredModal
@@ -692,6 +735,10 @@ export default function HomePage() {
         onClose={() => setShowAuthModal(false)}
         description="새로 분석하기는 로그인 후 이용할 수 있습니다. 클릭할 때만 Finnhub·Claude를 호출합니다."
         nextPath="/"
+      />
+      <ApprovalRequiredModal
+        open={showApprovalModal}
+        onClose={() => setShowApprovalModal(false)}
       />
     </div>
   );

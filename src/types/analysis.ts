@@ -62,6 +62,7 @@ export interface AnalysisReport {
   evidence: EvidenceSpan[];
   signalTimeline: SignalPoint[];
   scenario: ScenarioDefaults;
+  briefingSource?: "demo" | "claude" | "template";
 }
 
 export interface HistoryItem {

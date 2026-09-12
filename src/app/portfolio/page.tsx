@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import AuthRequiredModal from "@/components/auth/AuthRequiredModal";
 import PortfolioNavSidebar from "@/components/portfolio/PortfolioNavSidebar";
+import ClientSidebarFrame from "@/components/sidebar/ClientSidebarFrame";
 import PortfolioEditor from "@/components/portfolio/PortfolioEditor";
 import AllocationDonut from "@/components/portfolio/AllocationDonut";
 import RebalanceResult from "@/components/portfolio/RebalanceResult";
@@ -112,7 +113,7 @@ export default function PortfolioPage() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-zinc-950 text-zinc-100">
-      <div className="hidden w-[20%] min-w-[220px] max-w-[280px] shrink-0 lg:block">
+      <ClientSidebarFrame className="hidden w-[20%] min-w-[220px] max-w-[280px] shrink-0 lg:flex">
         <PortfolioNavSidebar
           footer={
             <p className="text-[11px] text-zinc-600">
@@ -120,7 +121,7 @@ export default function PortfolioPage() {
             </p>
           }
         />
-      </div>
+      </ClientSidebarFrame>
 
       <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
         <header className="border-b border-zinc-800/80 px-4 py-5 lg:px-6">

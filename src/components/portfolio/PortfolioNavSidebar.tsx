@@ -16,7 +16,7 @@ export default function PortfolioNavSidebar({
   const onPortfolio = pathname?.startsWith("/portfolio");
 
   return (
-    <aside className="flex h-full flex-col border-r border-zinc-800/80 bg-zinc-950">
+    <div className="flex h-full flex-col">
       <div className="border-b border-zinc-800/80 px-4 py-5">
         <Link href="/" className="mb-4 flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-emerald-500/15 ring-1 ring-emerald-500/30">
@@ -65,6 +65,6 @@ export default function PortfolioNavSidebar({
         <AuthStatus />
         {footer}
       </div>
-    </aside>
+    </div>
   );
 }

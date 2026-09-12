@@ -1,50 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import type { User } from "@supabase/supabase-js";
-import { LogIn, LogOut, Settings, UserRound } from "lucide-react";
+import { LogIn, LogOut, Settings, ShieldCheck, UserRound } from "lucide-react";
+import { useAccess } from "@/hooks/useAccess";
 import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
 
 export default function AuthStatus() {
-  const [user, setUser] = useState<User | null>(null);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) {
-      setReady(true);
-      return;
-    }
-
-    let mounted = true;
-    supabase.auth.getUser().then(({ data }) => {
-      if (mounted) {
-        setUser(data.user);
-        setReady(true);
-      }
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-    });
-
-    return () => {
-      mounted = false;
-      subscription.unsubscribe();
-    };
-  }, []);
+  const { user, profile, authReady: ready, isAdmin, pending } = useAccess();
 
   const handleLogout = async () => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
     await supabase.auth.signOut();
-    setUser(null);
   };
 
   // Always reserve the same shell height so SSR/client trees match.
@@ -88,16 +58,40 @@ export default function AuthStatus() {
             {user.email && (
               <p className="truncate text-[10px] text-zinc-500">{user.email}</p>
             )}
+            {isAdmin ? (
+              <p className="mt-0.5 text-[10px] text-emerald-400/90">관리자</p>
+            ) : pending ? (
+              <p className="mt-0.5 text-[10px] text-amber-400/90">승인 대기</p>
+            ) : profile?.approve ? (
+              <p className="mt-0.5 text-[10px] text-zinc-500">Claude 사용 가능</p>
+            ) : null}
           </div>
         </Link>
         <div className="flex gap-1.5">
-          <Link
-            href="/account"
-            className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-zinc-700 px-2 py-1.5 text-[11px] text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-200"
-          >
-            <Settings className="h-3 w-3" />
-            회원정보
-          </Link>
+          {isAdmin ? (
+            <Link
+              href="/admin"
+              className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-1.5 text-[11px] text-emerald-300 transition hover:bg-emerald-500/20"
+            >
+              <ShieldCheck className="h-3 w-3" />
+              승인
+            </Link>
+          ) : pending ? (
+            <Link
+              href="/pending"
+              className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-300 transition hover:bg-amber-500/20"
+            >
+              승인 대기
+            </Link>
+          ) : (
+            <Link
+              href="/account"
+              className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-zinc-700 px-2 py-1.5 text-[11px] text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-200"
+            >
+              <Settings className="h-3 w-3" />
+              회원정보
+            </Link>
+          )}
           <button
             type="button"
             onClick={handleLogout}

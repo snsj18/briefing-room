@@ -56,7 +56,7 @@ export default function FactBot({ initialHistory, targetName }: FactBotProps) {
   };
 
   return (
-    <aside className="flex h-full min-h-0 flex-col border-l border-zinc-800/80 bg-zinc-950">
+    <div className="flex h-full min-h-0 flex-col">
       <div className="shrink-0 border-b border-zinc-800/80 px-4 py-4">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-zinc-800 ring-1 ring-zinc-700">
@@ -121,7 +121,7 @@ export default function FactBot({ initialHistory, targetName }: FactBotProps) {
           </button>
         </form>
       </div>
-    </aside>
+    </div>
   );
 }
 

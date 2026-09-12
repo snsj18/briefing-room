@@ -7,19 +7,50 @@ export interface ClaudeBriefingText {
   usedClaude: boolean;
 }
 
+export interface ClaudeBriefingResult {
+  text: ClaudeBriefingText | null;
+  error: string | null;
+}
+
+const DEFAULT_MODEL = "claude-sonnet-4-5";
+
 function isClaudeConfigured(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY?.trim());
+}
+
+function claudeErrorMessage(status: number, body: string): string {
+  try {
+    const parsed = JSON.parse(body) as {
+      error?: { type?: string; message?: string };
+    };
+    const type = parsed.error?.type;
+    const message = parsed.error?.message;
+    if (type === "not_found_error" && message) {
+      return `Claude 모델을 찾을 수 없습니다 (${message}). ANTHROPIC_MODEL을 확인하세요.`;
+    }
+    if (type === "authentication_error") {
+      return "Claude API 키가 거부되었습니다. 키를 다시 확인하세요.";
+    }
+    if (status === 429) {
+      return "Claude 요청이 너무 많습니다. 잠시 후 다시 시도하세요.";
+    }
+    if (message) return `Claude 호출 실패 (${status}): ${message}`;
+  } catch {
+    /* fall through */
+  }
+  return `Claude 호출 실패 (${status})`;
 }
 
 export async function generateClaudeBriefing(params: {
   targetName: string;
   core: RuleAnalysisCore;
-}): Promise<ClaudeBriefingText | null> {
+}): Promise<ClaudeBriefingResult> {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
-  if (!apiKey) return null;
+  if (!apiKey) {
+    return { text: null, error: "Claude API 키가 없습니다." };
+  }
 
-  const model =
-    process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-20250514";
+  const model = process.env.ANTHROPIC_MODEL?.trim() || DEFAULT_MODEL;
 
   const { targetName, core } = params;
   const prompt = `당신은 핀테크 모멘텀 데스크 애널리스트다. 아래 규칙 점수와 헤드라인만 근거로 한국어 브리핑을 작성하라.
@@ -56,7 +87,7 @@ ${core.headlines.map((h, i) => `${i + 1}. ${h}`).join("\n") || "(없음)"}
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
       console.warn("[claude] briefing failed:", res.status, errText.slice(0, 200));
-      return null;
+      return { text: null, error: claudeErrorMessage(res.status, errText) };
     }
 
     const data = (await res.json()) as {
@@ -64,7 +95,9 @@ ${core.headlines.map((h, i) => `${i + 1}. ${h}`).join("\n") || "(없음)"}
     };
     const text = data.content?.find((c) => c.type === "text")?.text ?? "";
     const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) return null;
+    if (!jsonMatch) {
+      return { text: null, error: "Claude 응답에서 JSON을 읽지 못했습니다." };
+    }
 
     const parsed = JSON.parse(jsonMatch[0]) as {
       summary?: string;
@@ -77,18 +110,21 @@ ${core.headlines.map((h, i) => `${i + 1}. ${h}`).join("\n") || "(없음)"}
       !Array.isArray(parsed.pros) ||
       !Array.isArray(parsed.cons)
     ) {
-      return null;
+      return { text: null, error: "Claude 응답 형식이 올바르지 않습니다." };
     }
 
     return {
-      summary: parsed.summary.trim(),
-      pros: parsed.pros.map(String).slice(0, 4),
-      cons: parsed.cons.map(String).slice(0, 4),
-      usedClaude: true,
+      text: {
+        summary: parsed.summary.trim(),
+        pros: parsed.pros.map(String).slice(0, 4),
+        cons: parsed.cons.map(String).slice(0, 4),
+        usedClaude: true,
+      },
+      error: null,
     };
   } catch (error) {
     console.warn("[claude] briefing error:", error);
-    return null;
+    return { text: null, error: "Claude 네트워크 오류가 발생했습니다." };
   }
 }
 

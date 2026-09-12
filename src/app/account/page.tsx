@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { Trash2, TrendingUp, UserRound } from "lucide-react";
+import { useAccess } from "@/hooks/useAccess";
 import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
@@ -196,6 +197,7 @@ export default function AccountPage() {
           <p className="mb-4 text-xs text-zinc-500">
             이메일: <span className="text-zinc-300">{user.email}</span>
           </p>
+          <AccessRoleNote />
 
           {message && (
             <p className="mb-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
@@ -302,6 +304,37 @@ export default function AccountPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+function AccessRoleNote() {
+  const { profile, pending, isAdmin, approved: claudeApproved, authReady } =
+    useAccess();
+  if (!authReady) return null;
+
+  return (
+    <p className="mb-4 text-xs text-zinc-500">
+      역할:{" "}
+      <span className="font-mono text-zinc-300">{profile?.role ?? "member"}</span>
+      {isAdmin ? (
+        <>
+          {" · "}
+          <Link href="/admin" className="text-emerald-400 hover:underline">
+            사용자 승인
+          </Link>
+        </>
+      ) : pending ? (
+        <>
+          {" · "}
+          승인 대기 · Claude 사용 불가 ·{" "}
+          <Link href="/pending" className="text-amber-300 hover:underline">
+            상태 보기
+          </Link>
+        </>
+      ) : claudeApproved ? (
+        " · Claude 사용 가능"
+      ) : null}
+    </p>
   );
 }
 

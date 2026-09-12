@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { requireApprovedUser } from "@/lib/access/requireApproved";
 import {
   buildRuleAnalysis,
   buildTemplateBriefing,
@@ -18,31 +18,9 @@ type RefreshBody = {
   previousTimeline?: SignalPoint[];
 };
 
-async function requireUser(request: Request) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anon) return null;
-
-  const header = request.headers.get("authorization") || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  if (!token) return null;
-
-  const supabase = createClient(url, anon, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data, error } = await supabase.auth.getUser(token);
-  if (error || !data.user) return null;
-  return data.user;
-}
-
 export async function POST(request: Request) {
-  const user = await requireUser(request);
-  if (!user) {
-    return NextResponse.json(
-      { error: "로그인이 필요합니다." },
-      { status: 401 }
-    );
-  }
+  const access = await requireApprovedUser(request);
+  if (!access.ok) return access.response;
 
   let body: RefreshBody;
   try {
@@ -64,15 +42,19 @@ export async function POST(request: Request) {
   const snapshot = await fetchMarketSnapshot(symbol);
   const core = buildRuleAnalysis({ targetName, type, snapshot });
 
-  const claude = await generateClaudeBriefing({ targetName, core });
-  const text =
-    claude ??
-    buildTemplateBriefing({ targetName, core });
+  const claudeResult = await generateClaudeBriefing({ targetName, core });
+  const claude = claudeResult.text;
+  const text = claude ?? buildTemplateBriefing({ targetName, core });
 
   const now = new Date().toISOString();
-  const reportId =
-    body.reportId?.trim() ||
-    `live-${symbol.toLowerCase()}-${Date.now()}`;
+  const incomingId = body.reportId?.trim() || "";
+  const reuseId =
+    incomingId &&
+    !incomingId.startsWith("demo-") &&
+    !incomingId.startsWith("hist-");
+  const reportId = reuseId
+    ? incomingId
+    : `live-${symbol.toLowerCase()}-${Date.now()}`;
 
   const prev = Array.isArray(body.previousTimeline)
     ? body.previousTimeline
@@ -102,7 +84,7 @@ export async function POST(request: Request) {
         role: "assistant",
         content: claude
           ? `${targetName} 브리핑을 Finnhub 시세·뉴스 + Claude 문장으로 다시 돌렸다. 모멘텀 ${core.momentumScore}·${core.signal}. 숫자부터 팩트체크해.`
-          : `${targetName} 점수는 Finnhub 규칙으로 갱신했다. Claude 키가 없어 문장은 템플릿이다. 모멘텀 ${core.momentumScore}·${core.signal}.`,
+          : `${targetName} 점수는 Finnhub 규칙으로 갱신했다. Claude 문장은 쓰지 못했다(${claudeResult.error ?? "템플릿"}). 모멘텀 ${core.momentumScore}·${core.signal}.`,
         timestamp: now,
       },
     ],
@@ -110,12 +92,14 @@ export async function POST(request: Request) {
     evidence: core.evidence,
     signalTimeline: [...prev, nextPoint].slice(-8),
     scenario: core.scenario,
+    briefingSource: claude ? "claude" : "template",
   };
 
   return NextResponse.json({
     report,
     meta: {
       usedClaude: Boolean(claude),
+      claudeError: claudeResult.error,
       marketSource: core.marketSource,
       refreshedAt: now,
     },

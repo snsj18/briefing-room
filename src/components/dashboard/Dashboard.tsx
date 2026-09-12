@@ -44,7 +44,11 @@ export default function Dashboard({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-emerald-500/80">
-            Live Demo Dashboard
+            {report.briefingSource === "claude"
+              ? "Claude 재분석"
+              : report.id.startsWith("live-")
+                ? "Live 분석"
+                : "Live Demo Dashboard"}
           </p>
           {homePickLabel && (
             <p className="mt-1 text-[10px] text-amber-400/90">{homePickLabel}</p>
@@ -81,7 +85,13 @@ export default function Dashboard({
             </button>
           )}
           {refreshHint && (
-            <p className="max-w-[220px] text-right text-[10px] leading-snug text-zinc-500">
+            <p
+              className={`max-w-[280px] text-right text-[11px] leading-snug ${
+                refreshHint.includes("Claude 문장 사용")
+                  ? "text-emerald-400"
+                  : "text-amber-300"
+              }`}
+            >
               {refreshHint}
             </p>
           )}

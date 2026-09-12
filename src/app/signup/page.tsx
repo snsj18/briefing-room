@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { UserPlus, TrendingUp } from "lucide-react";
+import { ensureOwnProfile } from "@/lib/access/roles";
 import { safeNextPath } from "@/lib/auth/safeNextPath";
 import { describeSupabaseAuthError } from "@/lib/supabase/authErrors";
 import {
@@ -80,14 +81,18 @@ function SignupForm() {
         return;
       }
 
+      if (data.user) {
+        await ensureOwnProfile(supabase, data.user);
+      }
+
       if (!data.session) {
         setInfo(
-          "가입 요청이 완료되었습니다. 이메일 인증이 켜져 있다면 메일함을 확인한 뒤 로그인하세요."
+          "가입 요청이 완료되었습니다. 이메일 인증이 켜져 있다면 메일함을 확인한 뒤 로그인하세요. 로그인하면 role 테이블에 대기 행이 만들어집니다."
         );
         return;
       }
 
-      router.push(nextPath);
+      router.push("/pending");
       router.refresh();
     } catch (caught) {
       const message =
@@ -116,7 +121,8 @@ function SignupForm() {
 
         <h1 className="text-xl font-semibold tracking-tight">회원가입</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          이름, 이메일, 비밀번호를 입력하세요. 가입은 선택 사항입니다.
+          이름, 이메일, 비밀번호를 입력하세요. 가입 후 관리자 승인이 있어야
+          Claude 분석을 호출할 수 있습니다. 데모 열람은 가입 없이도 가능합니다.
         </p>
 
         {!configured && (

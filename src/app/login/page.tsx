@@ -4,6 +4,8 @@ import Link from "next/link";
 import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LogIn, TrendingUp } from "lucide-react";
+import { ensureOwnProfile } from "@/lib/access/roles";
+import { pathAfterAuth } from "@/lib/access/types";
 import { safeNextPath } from "@/lib/auth/safeNextPath";
 import { describeSupabaseAuthError } from "@/lib/supabase/authErrors";
 import {
@@ -66,7 +68,11 @@ function LoginForm() {
         return;
       }
 
-      router.push(nextPath);
+      const { data: userData } = await supabase.auth.getUser();
+      const profile = userData.user
+        ? await ensureOwnProfile(supabase, userData.user)
+        : null;
+      router.push(pathAfterAuth(profile, nextPath));
       router.refresh();
     } catch (caught) {
       const message =
@@ -95,8 +101,8 @@ function LoginForm() {
 
         <h1 className="text-xl font-semibold tracking-tight">로그인</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          이메일과 비밀번호로 로그인하세요. 데모 열람은 로그인 없이도 가능하지만,
-          AI 분석·리밸런싱은 로그인이 필요합니다.
+          이메일과 비밀번호로 로그인하세요. 데모 열람은 로그인 없이도 가능합니다.
+          Claude 분석은 관리자가 승인한 계정만 호출할 수 있습니다.
         </p>
 
         {!configured && (

@@ -3,13 +3,8 @@ const nextConfig = {
   webpack: (config, { dev }) => {
     if (dev) {
       config.watchOptions = {
-        ...config.watchOptions,
-        ignored: [
-          "**/node_modules/**",
-          "**/.git/**",
-          "**/.next/**",
-          "**/docs/**",
-        ],
+        aggregateTimeout: 300,
+        ignored: /[\\/](node_modules|\.git|\.next|docs)[\\/]/,
       };
     }
     return config;
