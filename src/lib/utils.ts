@@ -17,26 +17,30 @@ export function scoreToSignalColor(score: number): string {
   return "#ef4444";
 }
 
-/** Deterministic date label to avoid SSR/client locale hydration mismatches. */
-export function formatTime(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
+/** Deterministic KST labels — avoids SSR/client timezone hydration mismatches. */
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
-  const month = d.getMonth() + 1;
-  const day = d.getDate();
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
-  return `${month}/${day} ${hh}:${mm}`;
+function partsInKst(iso: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const kst = new Date(d.getTime() + KST_OFFSET_MS);
+  return {
+    y: kst.getUTCFullYear(),
+    month: kst.getUTCMonth() + 1,
+    day: kst.getUTCDate(),
+    hh: String(kst.getUTCHours()).padStart(2, "0"),
+    mm: String(kst.getUTCMinutes()).padStart(2, "0"),
+  };
+}
+
+export function formatTime(iso: string): string {
+  const p = partsInKst(iso);
+  if (!p) return iso;
+  return `${p.month}/${p.day} ${p.hh}:${p.mm}`;
 }
 
 export function formatDateTime(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-
-  const y = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
-  return `${y}.${month}.${day} ${hh}:${mm}`;
+  const p = partsInKst(iso);
+  if (!p) return iso;
+  return `${p.y}.${String(p.month).padStart(2, "0")}.${String(p.day).padStart(2, "0")} ${p.hh}:${p.mm}`;
 }

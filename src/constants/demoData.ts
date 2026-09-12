@@ -294,10 +294,187 @@ export const kospiDemoReport: AnalysisReport = {
   },
 };
 
+export const ndxDemoReport: AnalysisReport = {
+  id: "hist-ndx-001",
+  type: "INDEX",
+  targetName: "나스닥100 (NDX)",
+  createdAt: "2026-08-07T11:05:00+09:00",
+  signal: "BUY",
+  momentumScore: 71,
+  sentiment: { positive: 58, neutral: 24, negative: 18 },
+  metrics: {
+    financialImpact: 4.1,
+    macroRisk: 3.4,
+    growthPotential: 4.3,
+    trendStrength: 3.9,
+    marketPsychology: 3.7,
+  },
+  summary:
+    "빅테크·AI 실적 모멘텀이 지수를 견인하는 국면. 금리·밸류에이션 부담은 남아 있으나 성장주 상대 강세가 이어지며 BUY 바이어스가 유지된다.",
+  pros: [
+    "AI·클라우드 관련 대형주 실적 가시성이 지수 상단을 지지",
+    "위험선호 회복 구간에서 나스닥100 상대 강세가 뚜렷",
+  ],
+  cons: [
+    "고밸류에이션 구간에서 금리 재상승 시 낙폭이 클 수 있음",
+    "소수 종목 집중도가 높아 개별 악재가 지수 변동성을 키움",
+  ],
+  chatHistory: [
+    {
+      role: "assistant",
+      content:
+        "나스닥100은 지금 '성장 스토리 vs 금리' 싸움이다. BUY지만 올인 금지. 빅테크 실적 숫자와 국채금리부터 팩트로 묶어봐.",
+      timestamp: "2026-08-07T11:05:05+09:00",
+    },
+  ],
+  sourceText:
+    "나스닥100은 빅테크·AI 실적 모멘텀이 지수를 견인하는 국면이다. AI·클라우드 관련 대형주 실적 가시성이 지수 상단을 지지하고, 위험선호 회복 구간에서 상대 강세가 뚜렷하다. 다만 고밸류에이션 구간에서 금리 재상승 시 낙폭이 커질 수 있고, 소수 종목 집중도가 높아 개별 악재가 지수 변동성을 키운다.",
+  evidence: [
+    {
+      id: "ndx-e1",
+      label: "실적 가시성",
+      quote: "AI·클라우드 관련 대형주 실적 가시성이 지수 상단을 지지",
+      polarity: "pro",
+    },
+    {
+      id: "ndx-e2",
+      label: "금리 리스크",
+      quote: "고밸류에이션 구간에서 금리 재상승 시 낙폭이 커질 수 있고",
+      polarity: "con",
+    },
+    {
+      id: "ndx-e3",
+      label: "집중도",
+      quote: "소수 종목 집중도가 높아 개별 악재가 지수 변동성을 키운다",
+      polarity: "con",
+    },
+  ],
+  signalTimeline: [
+    {
+      id: "ndx-t1",
+      createdAt: "2026-08-01T10:00:00+09:00",
+      signal: "HOLD",
+      momentumScore: 62,
+      note: "금리 경계",
+    },
+    {
+      id: "ndx-t2",
+      createdAt: "2026-08-04T14:30:00+09:00",
+      signal: "BUY",
+      momentumScore: 68,
+      note: "AI 모멘텀 재점화",
+    },
+    {
+      id: "ndx-t3",
+      createdAt: "2026-08-07T11:05:00+09:00",
+      signal: "BUY",
+      momentumScore: 71,
+      note: "현재 브리핑",
+    },
+  ],
+  scenario: {
+    referencePrice: 19840,
+    currency: "USD",
+    suggestedStopLossPct: 5,
+    suggestedTakeProfitPct: 8,
+  },
+};
+
+export const aaplDemoReport: AnalysisReport = {
+  id: "hist-aapl-001",
+  type: "STOCK",
+  targetName: "애플 (AAPL)",
+  createdAt: "2026-08-05T10:15:00+09:00",
+  signal: "HOLD",
+  momentumScore: 61,
+  sentiment: { positive: 45, neutral: 35, negative: 20 },
+  metrics: {
+    financialImpact: 3.8,
+    macroRisk: 3.0,
+    growthPotential: 3.4,
+    trendStrength: 3.2,
+    marketPsychology: 3.5,
+  },
+  summary:
+    "서비스·생태계 매출이 하단을 지지하지만, 중국 수요 둔화와 규제 리스크가 상승 모멘텀을 제한. 방어적 HOLD 구간.",
+  pros: [
+    "서비스·구독 매출 비중 확대로 마진 안정성",
+    "자사주 매입·현금흐름이 주가 하단 완충",
+  ],
+  cons: [
+    "iPhone 교체 주기 장기화 우려",
+    "중국·EU 규제 변수가 밸류에이션 프리미엄 압박",
+  ],
+  chatHistory: [
+    {
+      role: "assistant",
+      content:
+        "애플은 '망하지 않지만 크게 오르기도 애매한' 구간. 서비스 성장률·중국 매출 가이던스 숫자부터 확인해.",
+      timestamp: "2026-08-05T10:15:05+09:00",
+    },
+  ],
+  sourceText:
+    "애플은 서비스·생태계 매출이 실적 하단을 지지하고 있으나, iPhone 교체 주기 장기화와 중국 수요 둔화가 우려된다. EU·미국 규제 이슈가 프리미엄 밸류에이션을 압박할 수 있다.",
+  evidence: [
+    {
+      id: "aapl-e1",
+      label: "서비스 매출",
+      quote: "서비스·생태계 매출이 실적 하단을 지지",
+      polarity: "pro",
+    },
+    {
+      id: "aapl-e2",
+      label: "중국 수요",
+      quote: "중국 수요 둔화",
+      polarity: "con",
+    },
+  ],
+  signalTimeline: [
+    {
+      id: "aapl-t1",
+      createdAt: "2026-07-30T09:00:00+09:00",
+      signal: "BUY",
+      momentumScore: 68,
+      note: "실적 서프라이즈",
+    },
+    {
+      id: "aapl-t2",
+      createdAt: "2026-08-03T11:00:00+09:00",
+      signal: "HOLD",
+      momentumScore: 64,
+      note: "규제 이슈 부각",
+    },
+    {
+      id: "aapl-t3",
+      createdAt: "2026-08-05T10:15:00+09:00",
+      signal: "HOLD",
+      momentumScore: 61,
+      note: "현재 브리핑",
+    },
+  ],
+  scenario: {
+    referencePrice: 218.5,
+    currency: "USD",
+    suggestedStopLossPct: 5,
+    suggestedTakeProfitPct: 8,
+  },
+};
+
+/** Curated reports rotated on home when no personal history applies */
+export const FEATURED_REPORT_IDS = [
+  nvdaDemoReport.id,
+  tslaDemoReport.id,
+  kospiDemoReport.id,
+  ndxDemoReport.id,
+  aaplDemoReport.id,
+] as const;
+
 export const demoReportsById: Record<string, AnalysisReport> = {
   [nvdaDemoReport.id]: nvdaDemoReport,
   [tslaDemoReport.id]: tslaDemoReport,
   [kospiDemoReport.id]: kospiDemoReport,
+  [ndxDemoReport.id]: ndxDemoReport,
+  [aaplDemoReport.id]: aaplDemoReport,
 };
 
 export const mockHistory: HistoryItem[] = [

@@ -34,7 +34,7 @@ export default function PortfolioNavSidebar({
 
         <div className="space-y-2">
           <Link
-            href="/"
+            href="/?new=1"
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-3 py-2.5 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400"
           >
             <Plus className="h-4 w-4" />

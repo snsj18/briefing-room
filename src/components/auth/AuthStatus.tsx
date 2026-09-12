@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { LogIn, LogOut, Settings, UserRound } from "lucide-react";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  getSupabaseBrowserClient,
+  isSupabaseConfigured,
+} from "@/lib/supabase/client";
 
 export default function AuthStatus() {
   const [user, setUser] = useState<User | null>(null);
@@ -50,7 +53,7 @@ export default function AuthStatus() {
     );
   }
 
-  if (!getSupabaseBrowserClient()) {
+  if (!isSupabaseConfigured()) {
     return (
       <p className="text-[10px] leading-relaxed text-zinc-600">
         Supabase 미설정 · 로그인 선택 사항

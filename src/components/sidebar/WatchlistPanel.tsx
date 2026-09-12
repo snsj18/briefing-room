@@ -44,7 +44,7 @@ export default function WatchlistPanel({
       </div>
 
       {items.length === 0 ? (
-        <p className="px-1 text-[11px] leading-relaxed text-zinc-600">
+        <div className="px-1 text-[11px] leading-relaxed text-zinc-600">
           분석 화면에서 종목을 워치리스트에 추가하세요.
           {!isLoggedIn && (
             <>
@@ -55,7 +55,7 @@ export default function WatchlistPanel({
               하면 기기 간 동기화됩니다.
             </>
           )}
-        </p>
+        </div>
       ) : (
         <ul className="space-y-1">
           {items.map((item) => (

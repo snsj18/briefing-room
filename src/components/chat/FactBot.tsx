@@ -56,8 +56,8 @@ export default function FactBot({ initialHistory, targetName }: FactBotProps) {
   };
 
   return (
-    <aside className="flex h-full flex-col border-l border-zinc-800/80 bg-zinc-950">
-      <div className="border-b border-zinc-800/80 px-4 py-4">
+    <aside className="flex h-full min-h-0 flex-col border-l border-zinc-800/80 bg-zinc-950">
+      <div className="shrink-0 border-b border-zinc-800/80 px-4 py-4">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-zinc-800 ring-1 ring-zinc-700">
             <Bot className="h-4 w-4 text-emerald-400" />
@@ -69,7 +69,7 @@ export default function FactBot({ initialHistory, targetName }: FactBotProps) {
         </div>
       </div>
 
-      <div className="flex-1 space-y-3 overflow-y-auto px-3 py-4">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-4">
         {messages.map((msg, idx) => (
           <Bubble key={`${msg.timestamp}-${idx}`} message={msg} />
         ))}
@@ -83,7 +83,7 @@ export default function FactBot({ initialHistory, targetName }: FactBotProps) {
         <div ref={bottomRef} />
       </div>
 
-      <div className="border-t border-zinc-800/80 px-3 py-3">
+      <div className="shrink-0 border-t border-zinc-800/80 px-3 py-3">
         <div className="mb-2 flex flex-wrap gap-1.5">
           {SUGGESTED_QUESTIONS.map((q) => (
             <button
@@ -91,7 +91,7 @@ export default function FactBot({ initialHistory, targetName }: FactBotProps) {
               type="button"
               onClick={() => sendMessage(q)}
               disabled={isTyping}
-              className="rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] text-zinc-300 transition hover:border-emerald-500/40 hover:text-emerald-300 disabled:opacity-50"
+              className="max-w-full rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-left text-[11px] leading-snug text-zinc-300 transition hover:border-emerald-500/40 hover:text-emerald-300 disabled:opacity-50"
             >
               {q}
             </button>
@@ -131,7 +131,7 @@ function Bubble({ message }: { message: ChatMessage }) {
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
       <div
-        className={`max-w-[92%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${
+        className={`max-w-[92%] rounded-2xl px-3 py-2 text-sm leading-relaxed break-keep ${
           isUser
             ? "rounded-tr-sm bg-zinc-800 text-zinc-100"
             : "rounded-tl-sm bg-zinc-900 text-zinc-300"
@@ -148,7 +148,7 @@ function Bubble({ message }: { message: ChatMessage }) {
             </>
           )}
         </div>
-        {message.content}
+        <p className="whitespace-pre-wrap break-keep">{message.content}</p>
       </div>
     </div>
   );

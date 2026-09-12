@@ -1,16 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
+import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { UserPlus, TrendingUp } from "lucide-react";
+import { safeNextPath } from "@/lib/auth/safeNextPath";
+import { describeSupabaseAuthError } from "@/lib/supabase/authErrors";
 import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
+  pingSupabaseAuth,
 } from "@/lib/supabase/client";
 
-export default function SignupPage() {
+function SignupForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath = useMemo(
+    () => safeNextPath(searchParams.get("next")),
+    [searchParams]
+  );
+  const nextQuery =
+    nextPath !== "/" ? `?next=${encodeURIComponent(nextPath)}` : "";
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,8 +29,20 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [serverDown, setServerDown] = useState(false);
 
   const configured = isSupabaseConfigured();
+
+  useEffect(() => {
+    if (!configured) return;
+    let cancelled = false;
+    pingSupabaseAuth().then((ok) => {
+      if (!cancelled) setServerDown(!ok);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [configured]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -38,32 +61,42 @@ export default function SignupPage() {
     }
 
     setLoading(true);
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        data: {
-          name: name.trim(),
+    try {
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: {
+            name: name.trim(),
+          },
         },
-      },
-    });
-    setLoading(false);
+      });
 
-    if (signUpError) {
-      setError(signUpError.message);
-      return;
+      if (signUpError) {
+        setError(describeSupabaseAuthError(signUpError));
+        setServerDown(
+          /failed to fetch|network/i.test(signUpError.message || "")
+        );
+        return;
+      }
+
+      if (!data.session) {
+        setInfo(
+          "가입 요청이 완료되었습니다. 이메일 인증이 켜져 있다면 메일함을 확인한 뒤 로그인하세요."
+        );
+        return;
+      }
+
+      router.push(nextPath);
+      router.refresh();
+    } catch (caught) {
+      const message =
+        caught instanceof Error ? caught.message : "Failed to fetch";
+      setError(describeSupabaseAuthError({ message }));
+      setServerDown(true);
+    } finally {
+      setLoading(false);
     }
-
-    // Email confirmation may be enabled — no session until confirmed
-    if (!data.session) {
-      setInfo(
-        "가입 요청이 완료되었습니다. 이메일 인증이 켜져 있다면 메일함을 확인한 뒤 로그인하세요."
-      );
-      return;
-    }
-
-    router.push("/");
-    router.refresh();
   };
 
   return (
@@ -90,6 +123,21 @@ export default function SignupPage() {
           <p className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
             Supabase 키가 없어 회원가입 API를 호출할 수 없습니다. `.env.local`을
             확인하세요.
+          </p>
+        )}
+        {configured && serverDown && (
+          <p className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+            로그인 서버가 꺼져 있습니다.{" "}
+            <a
+              href="https://supabase.com/dashboard"
+              target="_blank"
+              rel="noreferrer"
+              className="underline decoration-red-400/60 hover:text-red-200"
+            >
+              Supabase 대시보드
+            </a>
+            에서 Resume project를 누른 뒤 1~2분 기다려 주세요. 확인창의 「data
+            will be restored…」는 에러가 아니라 복구 안내입니다.
           </p>
         )}
 
@@ -172,15 +220,32 @@ export default function SignupPage() {
 
         <p className="mt-4 text-center text-xs text-zinc-500">
           이미 계정이 있나요?{" "}
-          <Link href="/login" className="text-emerald-400 hover:underline">
+          <Link
+            href={`/login${nextQuery}`}
+            className="text-emerald-400 hover:underline"
+          >
             로그인
           </Link>
           {" · "}
-          <Link href="/" className="text-zinc-400 hover:underline">
+          <Link href={nextPath} className="text-zinc-400 hover:underline">
             가입 없이 계속
           </Link>
         </p>
       </div>
     </div>
+  );
+}
+
+export default function SignupPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-zinc-950 text-sm text-zinc-500">
+          회원가입 화면 불러오는 중…
+        </div>
+      }
+    >
+      <SignupForm />
+    </Suspense>
   );
 }

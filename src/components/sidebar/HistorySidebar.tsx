@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Plus, TrendingUp, LineChart, Briefcase } from "lucide-react";
 import type { HistoryItem, Signal } from "@/types/analysis";
 import { formatTime, signalColor } from "@/lib/utils";
@@ -20,6 +21,15 @@ interface HistorySidebarProps {
   watchlistLoggedIn?: boolean;
   onWatchlistSelect?: (item: WatchlistItem) => void;
   onWatchlistRemove?: (ticker: string) => void;
+}
+
+/** Stable shell so SSR and the first client paint always match. */
+function SidebarShell({ children }: { children?: React.ReactNode }) {
+  return (
+    <aside className="flex h-full flex-col border-r border-zinc-800/80 bg-zinc-950">
+      {children}
+    </aside>
+  );
 }
 
 function SignalDot({ signal }: { signal: Signal }) {
@@ -45,7 +55,36 @@ export default function HistorySidebar({
   onWatchlistRemove,
 }: HistorySidebarProps) {
   const pathname = usePathname();
-  const onPortfolio = pathname?.startsWith("/portfolio");
+  const router = useRouter();
+  const [mounted, setMounted] = useState(false);
+  const onPortfolio = Boolean(pathname?.startsWith("/portfolio"));
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Defer interactive sidebar until after mount so SSR HTML always matches
+  // the first client paint (avoids pathname / extension / HMR hydration drift).
+  if (!mounted) {
+    return (
+      <SidebarShell>
+        <div className="border-b border-zinc-800/80 px-4 py-5" aria-hidden>
+          <div className="mb-4 h-8 w-40 animate-pulse rounded-md bg-zinc-900" />
+          <div className="space-y-2">
+            <div className="h-10 animate-pulse rounded-lg bg-zinc-900" />
+            <div className="h-10 animate-pulse rounded-lg bg-zinc-900" />
+          </div>
+        </div>
+        <div className="flex-1" aria-hidden />
+        <div
+          className="border-t border-zinc-800/80 px-4 py-3"
+          aria-hidden
+        >
+          <div className="h-9 animate-pulse rounded-lg bg-zinc-900/80" />
+        </div>
+      </SidebarShell>
+    );
+  }
 
   const indices = history.filter((h) => h.type === "INDEX");
   const stocks = history.filter((h) => h.type === "STOCK");
@@ -53,13 +92,13 @@ export default function HistorySidebar({
   const syncLabel = {
     idle: "Firebase 대기",
     syncing: "Firestore 동기화 중…",
-    synced: "Firestore 동기화됨 · briefing-room-13070",
+    synced: "Firestore 동기화됨",
     offline: "Firebase 미연결 · 로컬 Mock 표시",
     error: "동기화 실패 · 콘솔에서 Firestore/Auth 확인",
   }[syncStatus];
 
   return (
-    <aside className="flex h-full flex-col border-r border-zinc-800/80 bg-zinc-950">
+    <SidebarShell>
       <div className="border-b border-zinc-800/80 px-4 py-5">
         <Link href="/" className="mb-4 flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-emerald-500/15 ring-1 ring-emerald-500/30">
@@ -75,14 +114,20 @@ export default function HistorySidebar({
           </div>
         </Link>
         <div className="space-y-2">
-          <Link
-            href="/"
-            onClick={onNewAnalysis}
+          <button
+            type="button"
+            onClick={() => {
+              if (pathname === "/") {
+                onNewAnalysis();
+              } else {
+                router.push("/?new=1");
+              }
+            }}
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-3 py-2.5 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400"
           >
             <Plus className="h-4 w-4" />
             새 분석 시작
-          </Link>
+          </button>
           <Link
             href="/portfolio"
             className={`flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
@@ -139,7 +184,7 @@ export default function HistorySidebar({
           {syncLabel}
         </p>
       </div>
-    </aside>
+    </SidebarShell>
   );
 }
 

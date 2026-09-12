@@ -1,10 +1,14 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { Percent, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { UserPortfolio } from "@/types/portfolio";
 import { remainingAllocation, sumAllocations } from "@/lib/portfolioStore";
-import { formatKRW, isAllocationBalanced } from "@/lib/portfolioUtils";
+import {
+  formatKRW,
+  isAllocationBalanced,
+  normalizeAllocationsTo100,
+} from "@/lib/portfolioUtils";
 
 interface PortfolioEditorProps {
   portfolio: UserPortfolio;
@@ -61,24 +65,40 @@ export default function PortfolioEditor({
     setTicker("");
   };
 
+  const handleNormalizeTo100 = () => {
+    onChange(normalizeAllocationsTo100(portfolio));
+  };
+
   return (
     <div className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
           자산 설정
         </p>
-        <span
-          className={`rounded-md px-2 py-0.5 text-[11px] font-medium tabular-nums ${
-            balanced
-              ? "bg-emerald-500/15 text-emerald-400"
-              : totalPct > 100
-                ? "bg-red-500/15 text-red-400"
-                : "bg-amber-500/15 text-amber-400"
-          }`}
-        >
-          합계 {totalPct.toFixed(1)}%
-          {!balanced && (totalPct > 100 ? " · 초과" : " · 부족")}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`rounded-md px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+              balanced
+                ? "bg-emerald-500/15 text-emerald-400"
+                : totalPct > 100
+                  ? "bg-red-500/15 text-red-400"
+                  : "bg-amber-500/15 text-amber-400"
+            }`}
+          >
+            합계 {totalPct.toFixed(1)}%
+            {!balanced && (totalPct > 100 ? " · 초과" : " · 부족")}
+          </span>
+          {!balanced && (
+            <button
+              type="button"
+              onClick={handleNormalizeTo100}
+              className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300 transition hover:bg-emerald-500/20"
+            >
+              <Percent className="h-3 w-3" />
+              100%로 맞추기
+            </button>
+          )}
+        </div>
       </div>
 
       <label className="block">

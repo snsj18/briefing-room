@@ -1,17 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
+import AuthRequiredModal from "@/components/auth/AuthRequiredModal";
 import HistorySidebar from "@/components/sidebar/HistorySidebar";
 import AnalysisForm from "@/components/analysis/AnalysisForm";
 import Dashboard from "@/components/dashboard/Dashboard";
+import MarketOverviewStrip from "@/components/dashboard/MarketOverviewStrip";
 import FactBot from "@/components/chat/FactBot";
 import {
   demoReportsById,
-  mockHistory,
   nvdaDemoReport,
   tslaDemoReport,
 } from "@/constants/demoData";
+import { fetchDemoBundle } from "@/lib/demo/fetchDemoBundle";
 import {
   loadAnalysisHistory,
   saveAnalysisReport,
@@ -22,6 +24,11 @@ import {
   mergeLocalWatchlistToCloud,
   removeWatchlistItem,
 } from "@/lib/watchlistStore";
+import { pickHomeReport } from "@/lib/homeReportPicker";
+import {
+  loadLastViewedReportId,
+  saveLastViewedReportId,
+} from "@/lib/lastViewedStore";
 import type { AnalysisReport, AnalysisType, HistoryItem } from "@/types/analysis";
 import type { WatchlistItem, WatchlistSyncStatus } from "@/types/watchlist";
 import { parseTickerFromName } from "@/types/watchlist";
@@ -217,16 +224,23 @@ function resolveReportIdForTicker(
 }
 
 export default function HomePage() {
-  const [history, setHistory] = useState<HistoryItem[]>(mockHistory);
-  const [reports, setReports] =
-    useState<Record<string, AnalysisReport>>(demoReportsById);
-  const [activeId, setActiveId] = useState(nvdaDemoReport.id);
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [reports, setReports] = useState<Record<string, AnalysisReport>>({});
+  const [demoReady, setDemoReady] = useState(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [homePickLabel, setHomePickLabel] = useState("");
+  const [homeReady, setHomeReady] = useState(false);
+  const [composingNew, setComposingNew] = useState(false);
+  const initialPickDone = useRef(false);
   const [formKey, setFormKey] = useState(0);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [watchlistItems, setWatchlistItems] = useState<WatchlistItem[]>([]);
   const [watchlistSyncStatus, setWatchlistSyncStatus] =
     useState<WatchlistSyncStatus>("loading");
+  const [refreshBusy, setRefreshBusy] = useState(false);
+  const [refreshHint, setRefreshHint] = useState<string | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
 
   const refreshWatchlist = useCallback(async (user: User | null) => {
     setWatchlistSyncStatus("loading");
@@ -291,6 +305,89 @@ export default function HomePage() {
   useEffect(() => {
     let cancelled = false;
 
+    async function loadDemo() {
+      const bundle = await fetchDemoBundle();
+      if (cancelled) return;
+      setReports(bundle.reports);
+      setHistory(bundle.history);
+      setDemoReady(true);
+    }
+
+    loadDemo();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (initialPickDone.current) return;
+    if (!demoReady) return;
+    if (watchlistSyncStatus === "loading") return;
+    if (syncStatus === "idle" || syncStatus === "syncing") return;
+
+    let cancelled = false;
+
+    async function pickInitialReport() {
+      const wantsNew =
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("new") === "1";
+
+      if (wantsNew) {
+        if (cancelled) return;
+        setActiveId(null);
+        setHomePickLabel("");
+        setComposingNew(true);
+        setFormKey((k) => k + 1);
+        setHomeReady(true);
+        initialPickDone.current = true;
+        window.history.replaceState({}, "", "/");
+        return;
+      }
+
+      const lastViewedId = await loadLastViewedReportId();
+      if (cancelled) return;
+
+      const pick = pickHomeReport({
+        userId: authUser?.id ?? null,
+        lastViewedId,
+        watchlistItems,
+        history,
+        reports,
+      });
+
+      setActiveId(pick.reportId);
+      setHomePickLabel(pick.label);
+      setComposingNew(false);
+      setHomeReady(true);
+      initialPickDone.current = true;
+    }
+
+    pickInitialReport();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    demoReady,
+    authUser,
+    watchlistItems,
+    watchlistSyncStatus,
+    history,
+    reports,
+    syncStatus,
+  ]);
+
+  useEffect(() => {
+    if (!initialPickDone.current || !activeId) return;
+    saveLastViewedReportId(activeId);
+  }, [activeId]);
+
+  useEffect(() => {
+    if (!demoReady) return;
+
+    let cancelled = false;
+
     async function hydrate() {
       setSyncStatus("syncing");
       const remote = await loadAnalysisHistory();
@@ -318,18 +415,20 @@ export default function HomePage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [demoReady]);
 
-  const activeReport = useMemo(
-    () => reports[activeId] ?? nvdaDemoReport,
-    [reports, activeId]
-  );
+  const activeReport = useMemo(() => {
+    if (!activeId) return null;
+    return reports[activeId] ?? null;
+  }, [reports, activeId]);
 
   const handleAnalyze = async (payload: {
     targetName: string;
     type: AnalysisType;
     newsText: string;
   }) => {
+    if (!authUser) return;
+
     const report = buildLocalReport(payload);
     setReports((prev) => ({ ...prev, [report.id]: report }));
     setHistory((prev) => [
@@ -344,6 +443,8 @@ export default function HomePage() {
       ...prev.filter((h) => h.id !== report.id),
     ]);
     setActiveId(report.id);
+    setHomePickLabel("최근 분석");
+    setComposingNew(false);
 
     setSyncStatus("syncing");
     const ok = await saveAnalysisReport(report);
@@ -352,10 +453,15 @@ export default function HomePage() {
 
   const handleNewAnalysis = () => {
     setFormKey((k) => k + 1);
+    setActiveId(null);
+    setHomePickLabel("");
+    setComposingNew(true);
   };
 
   const handleSelectHistory = (id: string) => {
-    setActiveId(reports[id] ? id : nvdaDemoReport.id);
+    setActiveId(reports[id] ? id : activeId);
+    setHomePickLabel("히스토리에서 선택");
+    setComposingNew(false);
   };
 
   const handleWatchlistChange = (
@@ -373,6 +479,8 @@ export default function HomePage() {
       history
     );
     setActiveId(reportId);
+    setHomePickLabel("관심 종목");
+    setComposingNew(false);
   };
 
   const handleWatchlistRemove = async (ticker: string) => {
@@ -381,12 +489,114 @@ export default function HomePage() {
     setWatchlistSyncStatus(result.status);
   };
 
+  const handleMarketSymbolSelect = (symbol: string) => {
+    const reportId = resolveReportIdForTicker(symbol, reports, history);
+    setActiveId(reportId);
+    setHomePickLabel("Market Tape");
+    setComposingNew(false);
+  };
+
+  const handleRefreshAnalysis = async () => {
+    if (!activeReport || refreshBusy) return;
+    if (!authUser) {
+      setShowAuthModal(true);
+      return;
+    }
+
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      setRefreshHint("Supabase 로그인이 설정되지 않았습니다.");
+      return;
+    }
+
+    setRefreshBusy(true);
+    setRefreshHint("Finnhub 시세·뉴스 수집 중… (클릭 시에만 Claude 호출)");
+
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) {
+        setShowAuthModal(true);
+        return;
+      }
+
+      const res = await fetch("/api/analysis/refresh", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          reportId: activeReport.id,
+          targetName: activeReport.targetName,
+          type: activeReport.type,
+          previousTimeline: activeReport.signalTimeline,
+        }),
+      });
+
+      if (res.status === 401) {
+        setShowAuthModal(true);
+        return;
+      }
+      if (!res.ok) {
+        const err = (await res.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        throw new Error(err?.error || "재분석에 실패했습니다.");
+      }
+
+      const payload = (await res.json()) as {
+        report: AnalysisReport;
+        meta: { usedClaude: boolean; marketSource: string };
+      };
+      const report = payload.report;
+
+      setReports((prev) => ({ ...prev, [report.id]: report }));
+      setHistory((prev) => [
+        {
+          id: report.id,
+          type: report.type,
+          targetName: report.targetName,
+          signal: report.signal,
+          momentumScore: report.momentumScore,
+          createdAt: report.createdAt,
+        },
+        ...prev.filter((h) => h.id !== report.id),
+      ]);
+      setActiveId(report.id);
+      setHomePickLabel(
+        payload.meta.usedClaude
+          ? "Finnhub + Claude 재분석"
+          : "Finnhub 규칙 재분석"
+      );
+      setRefreshHint(
+        payload.meta.usedClaude
+          ? `갱신됨 · 시장=${payload.meta.marketSource} · Claude 문장 사용 (종량제 1회)`
+          : `갱신됨 · 시장=${payload.meta.marketSource} · Claude 키 없음 → 템플릿 문장`
+      );
+
+      setSyncStatus("syncing");
+      const ok = await saveAnalysisReport(report);
+      setSyncStatus(ok ? "synced" : "error");
+    } catch (error) {
+      setRefreshHint(
+        error instanceof Error ? error.message : "재분석 중 오류가 발생했습니다."
+      );
+    } finally {
+      setRefreshBusy(false);
+    }
+  };
+
+  const activeTicker = activeReport
+    ? parseTickerFromName(activeReport.targetName)
+    : null;
+
   return (
     <div className="flex h-screen overflow-hidden bg-zinc-950 text-zinc-100">
-      <div className="hidden w-[20%] min-w-[220px] max-w-[280px] shrink-0 lg:block">
+      <div className="hidden h-full min-h-0 w-[20%] min-w-[220px] max-w-[280px] shrink-0 lg:block">
         <HistorySidebar
           history={history}
-          activeId={activeId}
+          activeId={activeId ?? ""}
           onSelect={handleSelectHistory}
           onNewAnalysis={handleNewAnalysis}
           syncStatus={syncStatus}
@@ -400,25 +610,67 @@ export default function HomePage() {
 
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="border-b border-zinc-800/80 px-4 py-3 lg:px-5">
-          <AnalysisForm key={formKey} onAnalyze={handleAnalyze} />
+          <AnalysisForm
+            key={formKey}
+            onAnalyze={handleAnalyze}
+            autoFocus={formKey > 0}
+          />
         </header>
         <div className="flex-1 overflow-y-auto px-4 py-5 lg:px-5">
-          <Dashboard
-            report={activeReport}
-            watchlistItems={watchlistItems}
-            watchlistSyncStatus={watchlistSyncStatus}
-            onWatchlistChange={handleWatchlistChange}
+          <MarketOverviewStrip
+            onSelectSymbol={handleMarketSymbolSelect}
+            activeSymbol={activeTicker}
           />
+          {!homeReady ? (
+            <div className="space-y-4">
+              <div className="h-8 w-48 animate-pulse rounded-lg bg-zinc-900" />
+              <div className="h-64 animate-pulse rounded-xl bg-zinc-900/60" />
+            </div>
+          ) : composingNew || !activeReport ? (
+            <div className="flex min-h-[280px] flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 bg-zinc-900/30 px-6 py-16 text-center">
+              <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-emerald-500/80">
+                New Analysis
+              </p>
+              <h2 className="mt-2 text-lg font-semibold text-zinc-100">
+                새 분석을 시작해 보세요
+              </h2>
+              <p className="mt-2 max-w-md text-sm leading-relaxed text-zinc-500">
+                위 입력창에 종목명과 뉴스·리포트 텍스트를 넣은 뒤{" "}
+                <span className="text-zinc-300">AI 분석 시작</span>을 누르세요.
+                샘플이 필요하면 테슬라 악재 뉴스 버튼을 이용할 수 있습니다.
+              </p>
+            </div>
+          ) : (
+            <Dashboard
+              report={activeReport}
+              homePickLabel={homePickLabel}
+              watchlistItems={watchlistItems}
+              watchlistSyncStatus={watchlistSyncStatus}
+              onWatchlistChange={handleWatchlistChange}
+              onRefreshAnalysis={handleRefreshAnalysis}
+              refreshBusy={refreshBusy}
+              refreshHint={refreshHint}
+            />
+          )}
         </div>
       </main>
 
-      <div className="hidden w-[30%] min-w-[300px] max-w-[420px] shrink-0 xl:block">
-        <FactBot
-          key={activeReport.id}
-          initialHistory={activeReport.chatHistory}
-          targetName={activeReport.targetName}
-        />
+      <div className="hidden h-full min-h-0 w-[30%] min-w-[300px] max-w-[420px] shrink-0 xl:block">
+        {activeReport && !composingNew && (
+          <FactBot
+            key={`${activeReport.id}-${activeReport.createdAt}`}
+            initialHistory={activeReport.chatHistory}
+            targetName={activeReport.targetName}
+          />
+        )}
       </div>
+
+      <AuthRequiredModal
+        open={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+        description="새로 분석하기는 로그인 후 이용할 수 있습니다. 클릭할 때만 Finnhub·Claude를 호출합니다."
+        nextPath="/"
+      />
     </div>
   );
 }

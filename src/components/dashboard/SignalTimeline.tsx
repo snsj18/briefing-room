@@ -20,7 +20,9 @@ interface SignalTimelineProps {
 function formatLabel(iso: string) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return `${d.getMonth() + 1}/${d.getDate()}`;
+  // Match HistorySidebar: fixed KST calendar day (UTC+9)
+  const kst = new Date(d.getTime() + 9 * 60 * 60 * 1000);
+  return `${kst.getUTCMonth() + 1}/${kst.getUTCDate()}`;
 }
 
 export default function SignalTimeline({

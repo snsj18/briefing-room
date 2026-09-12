@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
+import AuthRequiredModal from "@/components/auth/AuthRequiredModal";
 import PortfolioNavSidebar from "@/components/portfolio/PortfolioNavSidebar";
 import PortfolioEditor from "@/components/portfolio/PortfolioEditor";
 import AllocationDonut from "@/components/portfolio/AllocationDonut";
 import RebalanceResult from "@/components/portfolio/RebalanceResult";
+import { useAuthUser } from "@/hooks/useAuthUser";
 import { loadPortfolio, savePortfolio } from "@/lib/portfolioStore";
 import { formatKRW, isAllocationBalanced } from "@/lib/portfolioUtils";
 import {
@@ -23,6 +26,7 @@ function toCurrentSlices(portfolio: UserPortfolio): PortfolioItem[] {
 }
 
 export default function PortfolioPage() {
+  const { isLoggedIn, authReady } = useAuthUser();
   const [portfolio, setPortfolio] = useState<UserPortfolio>({
     ...DEFAULT_PORTFOLIO,
     items: [...DEFAULT_PORTFOLIO.items],
@@ -30,6 +34,7 @@ export default function PortfolioPage() {
   const [hydrated, setHydrated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
   const [recommendation, setRecommendation] =
     useState<RebalanceRecommendation | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -64,7 +69,12 @@ export default function PortfolioPage() {
   );
 
   const handleRebalance = async () => {
-    if (!balanced || loading) return;
+    if (loading || !authReady) return;
+    if (!isLoggedIn) {
+      setShowAuthModal(true);
+      return;
+    }
+    if (!balanced) return;
     setLoading(true);
     setError(null);
     try {
@@ -130,14 +140,27 @@ export default function PortfolioPage() {
             <button
               type="button"
               onClick={handleRebalance}
-              disabled={!balanced || loading}
+              disabled={
+                !authReady || loading || (isLoggedIn && !balanced)
+              }
               className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Sparkles className="h-4 w-4" />
               AI 리밸런싱 추천 받기
             </button>
           </div>
-          {!balanced && (
+          {authReady && !isLoggedIn && (
+            <p className="mt-3 text-xs text-amber-400">
+              AI 리밸런싱은 로그인이 필요합니다.{" "}
+              <Link
+                href="/login?next=%2Fportfolio"
+                className="font-medium text-emerald-400 hover:underline"
+              >
+                로그인
+              </Link>
+            </p>
+          )}
+          {authReady && isLoggedIn && !balanced && (
             <p className="mt-3 text-xs text-amber-400">
               현금 + 종목 배분 합계가 100%가 되어야 AI 추천을 요청할 수 있습니다.
             </p>
@@ -179,6 +202,13 @@ export default function PortfolioPage() {
           )}
         </div>
       </main>
+
+      <AuthRequiredModal
+        open={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+        description="AI 리밸런싱 추천을 받으려면 로그인 또는 회원가입이 필요합니다."
+        nextPath="/portfolio"
+      />
     </div>
   );
 }
