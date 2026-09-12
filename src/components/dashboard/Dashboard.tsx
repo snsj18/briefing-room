@@ -91,7 +91,6 @@ export default function Dashboard({
       <MarketSnapshotBar targetName={report.targetName} />
 
       <AnalysisMemoCard
-        key={`memo-${report.id}`}
         reportId={report.id}
         targetName={report.targetName}
       />

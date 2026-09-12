@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { RefreshCw, TrendingUp } from "lucide-react";
+import { RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
 import type { MarketOverviewResponse, MarketSnapshot } from "@/types/market";
 
 interface MarketOverviewStripProps {
@@ -241,10 +241,17 @@ function TickerSlide({
           <span className="shrink-0 text-sm font-medium tabular-nums text-zinc-200">
             ${formatPrice(quote.price)}
           </span>
-          <span className="inline-flex w-[4.75rem] shrink-0 items-center justify-end gap-1 text-xs font-medium tabular-nums text-emerald-400">
-            <TrendingUp className="h-3.5 w-3.5" />
-            +{quote.changePct.toFixed(2)}%
-          </span>
+          {quote.changePct >= 0 ? (
+            <span className="inline-flex w-[4.75rem] shrink-0 items-center justify-end gap-1 text-xs font-medium tabular-nums text-emerald-400">
+              <TrendingUp className="h-3.5 w-3.5" />
+              +{quote.changePct.toFixed(2)}%
+            </span>
+          ) : (
+            <span className="inline-flex w-[4.75rem] shrink-0 items-center justify-end gap-1 text-xs font-medium tabular-nums text-red-400">
+              <TrendingDown className="h-3.5 w-3.5" />
+              {quote.changePct.toFixed(2)}%
+            </span>
+          )}
         </>
       ) : (
         <span className="text-xs text-zinc-600">시세 없음</span>

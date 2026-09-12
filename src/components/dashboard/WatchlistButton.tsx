@@ -23,7 +23,6 @@ interface WatchlistButtonProps {
 export default function WatchlistButton({
   targetName,
   items,
-  syncStatus: _syncStatus,
   onChange,
 }: WatchlistButtonProps) {
   const [user, setUser] = useState<User | null>(null);

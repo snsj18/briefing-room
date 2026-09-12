@@ -334,31 +334,23 @@ export async function fetchMarketOverview(options?: {
       : MOVERS_UNIVERSE;
 
   const configured = isFinnhubConfigured();
-  const unique = [...new Set(universe.map((s) => s.toUpperCase()))].slice(
-    0,
-    20
-  );
+  const unique = Array.from(
+    new Set(universe.map((s) => s.toUpperCase()))
+  ).slice(0, 20);
   const scanned = await Promise.all(
     unique.map((symbol) => fetchMarketQuoteSnapshot(symbol))
   );
 
   let items: MarketSnapshot[];
   if (mode === "gainers") {
-    const withQuote = scanned.filter((s) => s.quote);
-    const gainers = withQuote
-      .filter((s) => (s.quote?.changePct ?? 0) > 0)
+    // Rank the whole scanned tape by changePct and always fill `limit`.
+    // Filtering to >0 left the carousel at 3/3 on mixed days.
+    items = [...scanned]
+      .filter((s) => s.quote)
       .sort(
         (a, b) => (b.quote?.changePct ?? 0) - (a.quote?.changePct ?? 0)
-      );
-    // If the tape is mostly red, still show the least-down names so UI isn't empty
-    items =
-      gainers.length > 0
-        ? gainers.slice(0, limit)
-        : [...withQuote]
-            .sort(
-              (a, b) => (b.quote?.changePct ?? 0) - (a.quote?.changePct ?? 0)
-            )
-            .slice(0, limit);
+      )
+      .slice(0, limit);
   } else {
     items = scanned.slice(0, limit);
   }
@@ -369,7 +361,7 @@ export async function fetchMarketOverview(options?: {
     title: "상승 Top 5",
     subtitle:
       mode === "gainers"
-        ? `메가캡 ${unique.length}종 스캔 · 등락률 상위`
+        ? `메가캡 ${unique.length}종 스캔 · 등락률 상위 ${items.length}`
         : "지정 종목",
     universeSize: unique.length,
     items,

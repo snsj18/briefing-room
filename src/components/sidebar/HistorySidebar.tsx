@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Plus, TrendingUp, LineChart, Briefcase } from "lucide-react";
@@ -21,15 +20,6 @@ interface HistorySidebarProps {
   watchlistLoggedIn?: boolean;
   onWatchlistSelect?: (item: WatchlistItem) => void;
   onWatchlistRemove?: (ticker: string) => void;
-}
-
-/** Stable shell so SSR and the first client paint always match. */
-function SidebarShell({ children }: { children?: React.ReactNode }) {
-  return (
-    <aside className="flex h-full flex-col border-r border-zinc-800/80 bg-zinc-950">
-      {children}
-    </aside>
-  );
 }
 
 function SignalDot({ signal }: { signal: Signal }) {
@@ -54,37 +44,9 @@ export default function HistorySidebar({
   onWatchlistSelect,
   onWatchlistRemove,
 }: HistorySidebarProps) {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "/";
   const router = useRouter();
-  const [mounted, setMounted] = useState(false);
-  const onPortfolio = Boolean(pathname?.startsWith("/portfolio"));
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  // Defer interactive sidebar until after mount so SSR HTML always matches
-  // the first client paint (avoids pathname / extension / HMR hydration drift).
-  if (!mounted) {
-    return (
-      <SidebarShell>
-        <div className="border-b border-zinc-800/80 px-4 py-5" aria-hidden>
-          <div className="mb-4 h-8 w-40 animate-pulse rounded-md bg-zinc-900" />
-          <div className="space-y-2">
-            <div className="h-10 animate-pulse rounded-lg bg-zinc-900" />
-            <div className="h-10 animate-pulse rounded-lg bg-zinc-900" />
-          </div>
-        </div>
-        <div className="flex-1" aria-hidden />
-        <div
-          className="border-t border-zinc-800/80 px-4 py-3"
-          aria-hidden
-        >
-          <div className="h-9 animate-pulse rounded-lg bg-zinc-900/80" />
-        </div>
-      </SidebarShell>
-    );
-  }
+  const onPortfolio = pathname.startsWith("/portfolio");
 
   const indices = history.filter((h) => h.type === "INDEX");
   const stocks = history.filter((h) => h.type === "STOCK");
@@ -98,7 +60,7 @@ export default function HistorySidebar({
   }[syncStatus];
 
   return (
-    <SidebarShell>
+    <aside className="flex h-full flex-col border-r border-zinc-800/80 bg-zinc-950">
       <div className="border-b border-zinc-800/80 px-4 py-5">
         <Link href="/" className="mb-4 flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-emerald-500/15 ring-1 ring-emerald-500/30">
@@ -184,7 +146,7 @@ export default function HistorySidebar({
           {syncLabel}
         </p>
       </div>
-    </SidebarShell>
+    </aside>
   );
 }
 

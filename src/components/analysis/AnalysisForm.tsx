@@ -171,15 +171,25 @@ export default function AnalysisForm({
               테슬라 악재 샘플
             </button>
           </div>
-          {authReady && !isLoggedIn && (
-            <p className="text-[11px] text-zinc-500">
-              AI 분석은 로그인이 필요합니다.{" "}
-              <Link
-                href="/login?next=%2F"
-                className="font-medium text-emerald-400/90 hover:underline"
-              >
-                로그인
-              </Link>
+          {authReady ? (
+            !isLoggedIn ? (
+              <p className="min-h-[16px] text-[11px] text-zinc-500">
+                AI 분석은 로그인이 필요합니다.{" "}
+                <Link
+                  href="/login?next=%2F"
+                  className="font-medium text-emerald-400/90 hover:underline"
+                >
+                  로그인
+                </Link>
+              </p>
+            ) : (
+              <p className="min-h-[16px] text-[11px] text-zinc-600">
+                로그인됨 · AI 분석 사용 가능
+              </p>
+            )
+          ) : (
+            <p className="min-h-[16px] text-[11px] text-zinc-600" aria-hidden>
+              &nbsp;
             </p>
           )}
         </div>

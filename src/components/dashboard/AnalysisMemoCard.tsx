@@ -11,6 +11,10 @@ interface AnalysisMemoCardProps {
   targetName: string;
 }
 
+/**
+ * Personal memo for a single analysis report.
+ * Must render exactly once per Dashboard — do not map over timeline/evidence.
+ */
 export default function AnalysisMemoCard({
   reportId,
   targetName,
@@ -25,12 +29,16 @@ export default function AnalysisMemoCard({
     let cancelled = false;
     setReady(false);
     setEditing(false);
+    setMemo(null);
+    setDraft("");
+
     loadMemo(reportId).then((saved) => {
       if (cancelled) return;
       setMemo(saved);
       setDraft(saved?.content ?? "");
       setReady(true);
     });
+
     return () => {
       cancelled = true;
     };
@@ -78,15 +86,21 @@ export default function AnalysisMemoCard({
 
   if (!ready) {
     return (
-      <div className="h-16 animate-pulse rounded-xl border border-zinc-800 bg-zinc-900/40" />
+      <div
+        className="h-16 animate-pulse rounded-xl border border-zinc-800 bg-zinc-900/40"
+        aria-hidden
+      />
     );
   }
 
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
+    <section
+      aria-label="내 메모"
+      className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4"
+    >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <StickyNote className="h-4 w-4 text-amber-400" />
+          <StickyNote className="h-4 w-4 text-amber-400" aria-hidden />
           <div>
             <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
               내 메모
@@ -169,18 +183,11 @@ export default function AnalysisMemoCard({
           </p>
         </div>
       ) : (
-        <p className="text-sm text-zinc-600">
-          아직 메모가 없습니다.{" "}
-          <button
-            type="button"
-            onClick={openEditor}
-            className="text-amber-400 underline-offset-2 hover:underline"
-          >
-            메모하기
-          </button>
-          로 이 분석에 대한 생각을 남겨보세요.
+        <p className="text-sm leading-relaxed text-zinc-600">
+          아직 메모가 없습니다. 오른쪽 위 「메모하기」로 이 분석에 대한 생각을
+          남겨보세요.
         </p>
       )}
-    </div>
+    </section>
   );
 }

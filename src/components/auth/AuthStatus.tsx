@@ -47,9 +47,16 @@ export default function AuthStatus() {
     setUser(null);
   };
 
+  // Always reserve the same shell height so SSR/client trees match.
   if (!ready) {
     return (
-      <div className="h-9 animate-pulse rounded-lg bg-zinc-900/80" aria-hidden />
+      <div className="space-y-2" aria-hidden>
+        <div className="h-[52px] animate-pulse rounded-lg border border-zinc-800 bg-zinc-900/60" />
+        <div className="flex gap-1.5">
+          <div className="h-8 flex-1 animate-pulse rounded-lg bg-zinc-900/80" />
+          <div className="h-8 flex-1 animate-pulse rounded-lg bg-zinc-900/80" />
+        </div>
+      </div>
     );
   }
 

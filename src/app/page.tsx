@@ -419,7 +419,7 @@ export default function HomePage() {
 
   const activeReport = useMemo(() => {
     if (!activeId) return null;
-    return reports[activeId] ?? null;
+    return reports[activeId] ?? demoReportsById[activeId] ?? null;
   }, [reports, activeId]);
 
   const handleAnalyze = async (payload: {
@@ -459,7 +459,13 @@ export default function HomePage() {
   };
 
   const handleSelectHistory = (id: string) => {
-    setActiveId(reports[id] ? id : activeId);
+    const exists = Boolean(reports[id] ?? demoReportsById[id]);
+    if (!exists) {
+      // Keep current briefing instead of jumping to empty "new analysis"
+      setHomePickLabel("이 종목의 상세 브리핑이 아직 없습니다");
+      return;
+    }
+    setActiveId(id);
     setHomePickLabel("히스토리에서 선택");
     setComposingNew(false);
   };
@@ -642,6 +648,7 @@ export default function HomePage() {
             </div>
           ) : (
             <Dashboard
+              key={activeReport.id}
               report={activeReport}
               homePickLabel={homePickLabel}
               watchlistItems={watchlistItems}
@@ -656,12 +663,27 @@ export default function HomePage() {
       </main>
 
       <div className="hidden h-full min-h-0 w-[30%] min-w-[300px] max-w-[420px] shrink-0 xl:block">
-        {activeReport && !composingNew && (
+        {activeReport && !composingNew ? (
           <FactBot
             key={`${activeReport.id}-${activeReport.createdAt}`}
             initialHistory={activeReport.chatHistory}
             targetName={activeReport.targetName}
           />
+        ) : (
+          <aside
+            className="flex h-full min-h-0 flex-col border-l border-zinc-800/80 bg-zinc-950"
+            aria-hidden={!activeReport}
+          >
+            <div className="border-b border-zinc-800/80 px-4 py-4">
+              <p className="text-sm font-semibold text-zinc-100">T-Bot</p>
+              <p className="text-[11px] text-zinc-500">
+                분석을 열면 팩트체크 챗이 여기에 표시됩니다
+              </p>
+            </div>
+            <div className="flex flex-1 items-center justify-center px-4 text-center text-xs text-zinc-600">
+              사이드바에서 종목을 선택하거나 새 분석을 시작하세요
+            </div>
+          </aside>
         )}
       </div>
 
